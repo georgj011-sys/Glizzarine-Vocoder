@@ -1,0 +1,44 @@
+name: Build Glizzarine Transmitter (Windows)
+
+on:
+  push:
+  workflow_dispatch:
+
+jobs:
+  # 1) the plugin itself - this is what you download (Artifacts: GlizzarineTransmitter-Windows)
+  build:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Configure
+        run: cmake -B build -A x64
+
+      - name: Build plugin
+        run: cmake --build build --config Release --parallel --target GlizzarineTransmitter_VST3 GlizzarineTransmitter_Standalone
+
+      - name: Upload plugin
+        uses: actions/upload-artifact@v4
+        with:
+          name: GlizzarineTransmitter-Windows
+          path: |
+            build/GlizzarineTransmitter_artefacts/Release/VST3/
+            build/GlizzarineTransmitter_artefacts/Release/Standalone/
+
+  # 2) the sound tests (clicks, peaks, loudness, many keys) - separate job, never blocks the download
+  tests:
+    runs-on: windows-latest
+    continue-on-error: true
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Configure
+        run: cmake -B build -A x64 -DGZT_TESTS=ON
+
+      - name: Build tests
+        run: cmake --build build --config Release --parallel --target qa
+
+      - name: Test - presets, clicks, loudness, many keys, chaos, pads
+        run: build/dev-tests/Release/qa.exe
